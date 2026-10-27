@@ -1,0 +1,22 @@
+# Managed by speedtest/deploy/ansible/roles/speedtest_gateway; edits here are lost.
+# websecure is the gateway's direct entry point (the WAN 443 forward and the
+# LAN service address); both names are DNS-only and covered by the existing
+# wildcard certificates. secure-headers-framed: the server sets its own CSP,
+# which allows framing of /widget only.
+http:
+  routers:
+    speedtest:
+      rule: "Host(`{{ speedtest_gateway_hostname }}`) || Host(`{{ speedtest_gateway_internal_hostname }}`)"
+      entryPoints:
+        - websecure
+      service: speedtest
+      middlewares:
+        - secure-headers-framed@file
+      tls:
+        certResolver: cloudflare
+  services:
+    speedtest:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: "http://{{ speedtest_gateway_bind }}:{{ speedtest_gateway_port }}"

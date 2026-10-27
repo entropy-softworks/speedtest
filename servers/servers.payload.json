@@ -1,0 +1,17 @@
+{
+  "serial": 1,
+  "issued_at": "2026-10-27T00:00:00Z",
+  "expires_at": "2027-01-25T00:00:00Z",
+  "servers": [
+    {
+      "id": "us-west-1",
+      "name": "Phoenix, AZ",
+      "site": "us-west-1",
+      "url": "https://speedtest.entropysoftworks.com",
+      "location": { "city": "Phoenix", "region": "AZ", "country": "US", "lat": 33.45, "lon": -112.07 },
+      "protocols": ["h2", "http/1.1"],
+      "status": "active",
+      "uplink_mbps": null
+    }
+  ]
+}

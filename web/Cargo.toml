@@ -1,0 +1,39 @@
+[package]
+name = "entropy-speedtest-web"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "BSD-3-Clause"
+publish = false
+description = "Entropy speed test web page and embeddable widget: Leptos/wasm on plinth-web"
+
+# Standalone, not a member of the root workspace: it builds for wasm32 only,
+# through trunk.
+[workspace]
+
+[dependencies]
+entropy-speedtest-proto = { path = "../crates/proto" }
+# Path dependency on a sibling checkout until plinth-web publishes (README).
+plinth-web = { path = "../../plinth-web/crates/plinth-web" }
+
+leptos = { version = "0.8.20", features = ["csr"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window", "Document", "Location", "Performance", "Crypto",
+    "Request", "RequestInit", "RequestCache", "Response", "Headers",
+    "ReadableStream", "ReadableStreamDefaultReader",
+    "AbortController", "AbortSignal", "Blob", "BlobPropertyBag",
+    "UrlSearchParams",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

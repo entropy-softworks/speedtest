@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Entropy Speed Test</title>
+  <meta name="description" content="Free speed test by Entropy Softworks: download, upload, latency and jitter over HTTP/2."/>
+  <meta name="theme-color" content="#e2e9e9" media="(prefers-color-scheme: light)"/>
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"/>
+  <script>
+    // Paint the stored theme before the wasm loads (no light flash in dark mode).
+    try {
+      var t = localStorage.getItem("plinth.speedtest.theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  </script>
+  <link data-trunk rel="css" href="../../plinth-web/crates/plinth-web/style/plinth.css"/>
+  <link data-trunk rel="css" href="style/speedtest.css"/>
+  <link data-trunk rel="copy-dir" href="../../plinth-web/crates/plinth-web/style/fonts"/>
+  <link data-trunk rel="copy-file" href="public/favicon.png" data-target-path=""/>
+  <link data-trunk rel="copy-file" href="public/icon.png" data-target-path=""/>
+  <link rel="icon" type="image/png" href="/favicon.png"/>
+  <link rel="apple-touch-icon" href="/icon.png"/>
+  <link data-trunk rel="rust" data-wasm-opt="z"
+        data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-mutable-globals --enable-sign-ext --enable-reference-types"/>
+</head>
+<body></body>
+</html>

@@ -1,0 +1,9 @@
+/target
+/web/dist
+/web/target
+*.key
+*.secret
+.env
+.terraform/
+*.tfplan
+.terraform.lock.hcl.bak

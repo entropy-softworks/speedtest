@@ -1,0 +1,40 @@
+# entropy-speedtestd configuration. Every key is optional; these are the
+# defaults unless noted. Numbers are PROTOCOL.md §3.
+
+listen = "127.0.0.1:17580"
+server_id = "example"
+server_name = "Example"
+# site = "us-west-1"
+# web_dir = "/srv/speedtest/web"
+# servers_file = "/srv/speedtest/servers.json"
+# state_file = "/srv/speedtest/data/budget.json"
+
+# Peers whose X-Forwarded-For is believed: the reverse proxy in front.
+trusted_proxies = ["127.0.0.1/32", "::1/128"]
+# Callers inside this server's site (answered with Speedtest-On-Net: 1).
+on_net = []
+# Callers that skip the per-address limits (global caps still apply).
+exempt = []
+
+# Testing only: pace all transfers to this many Mbit/s in total. 0 = off.
+shape_mbps = 0.0
+
+[limits]
+max_test_duration_ms = 45000
+max_bytes_down = 4294967296        # 4 GiB per test
+max_bytes_up = 4294967296
+max_streams = 16                   # concurrent transfers per test
+max_download_request_bytes = 268435456   # 256 MiB
+max_upload_request_bytes = 67108864      # 64 MiB
+
+[rate]
+tests_per_hour = 12.0              # per address (IPv4 /32, IPv6 /64)
+tests_burst = 3.0
+concurrent_tests_per_ip = 1
+pings_per_second = 20.0
+pings_burst = 50.0
+
+[global]
+max_concurrent_tests = 2
+daily_egress_bytes = 214748364800  # 200 GiB; 0 = unlimited
+daily_ingress_bytes = 214748364800

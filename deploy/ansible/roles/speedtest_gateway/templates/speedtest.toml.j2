@@ -1,0 +1,26 @@
+# Managed by roles/speedtest_gateway; edits here are lost.
+listen = "{{ speedtest_gateway_bind }}:{{ speedtest_gateway_port }}"
+server_id = "{{ speedtest_gateway_server_id }}"
+server_name = "{{ speedtest_gateway_server_name }}"
+site = "{{ speedtest_gateway_site }}"
+web_dir = "{{ speedtest_gateway_root }}/web"
+servers_file = "{{ speedtest_gateway_root }}/servers.json"
+state_file = "{{ speedtest_gateway_data }}/budget.json"
+trusted_proxies = {{ speedtest_gateway_trusted_proxies | to_json }}
+on_net = {{ (speedtest_gateway_on_net + speedtest_gateway_wan_cidrs) | to_json }}
+exempt = {{ speedtest_gateway_exempt | to_json }}
+
+[limits]
+{% for k, v in speedtest_gateway_limits.items() %}
+{{ k }} = {{ v }}
+{% endfor %}
+
+[rate]
+{% for k, v in speedtest_gateway_rate.items() %}
+{{ k }} = {{ v }}
+{% endfor %}
+
+[global]
+{% for k, v in speedtest_gateway_global.items() %}
+{{ k }} = {{ v }}
+{% endfor %}

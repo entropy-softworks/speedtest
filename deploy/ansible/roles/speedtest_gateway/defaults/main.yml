@@ -1,0 +1,67 @@
+---
+# The speed test on the gateway. Everything lives on the RAID1 volume (it
+# survives firmware updates; the unit file does not, so re-run this play
+# after one).
+speedtest_gateway_volume: /volume/c30a08ef-972a-491e-8e0c-e31e1e737f84
+speedtest_gateway_root: "{{ speedtest_gateway_volume }}/speedtest"
+speedtest_gateway_data: "{{ speedtest_gateway_root }}/data"
+speedtest_gateway_user: speedtest
+# Clear of the other gateway services (2970-2983, 2990, 2995-2997).
+speedtest_gateway_uid: 2998
+
+# Loopback only: Traefik owns the names and TLS.
+speedtest_gateway_bind: 127.0.0.1
+speedtest_gateway_port: 17580
+speedtest_gateway_hostname: speedtest.entropysoftworks.com
+speedtest_gateway_internal_hostname: speedtest.us-west-1.entropysoftworks.com
+
+speedtest_gateway_server_id: us-west-1
+speedtest_gateway_server_name: "Phoenix, AZ"
+speedtest_gateway_site: us-west-1
+
+# Built by scripts/build-gateway.sh.
+speedtest_gateway_build: "{{ playbook_dir }}/../../../target/gateway"
+speedtest_gateway_binary: "{{ speedtest_gateway_build }}/entropy-speedtestd"
+speedtest_gateway_cli: "{{ speedtest_gateway_build }}/entropy-speedtest"
+speedtest_gateway_web: "{{ speedtest_gateway_build }}/web/"
+speedtest_gateway_servers: "{{ playbook_dir }}/../../../servers/servers.json"
+
+# Only Traefik on loopback adds X-Forwarded-For. The names are DNS-only, so
+# no CDN sits in front; a request that came through one anyway is limited
+# by the CDN's address.
+speedtest_gateway_trusted_proxies:
+  - 127.0.0.1/32
+  - ::1/128
+# Inside the site (PROTOCOL §7): the LAN, the tailnet, and the WAN address
+# (read off the gateway on every run, so a new lease is followed).
+speedtest_gateway_on_net:
+  - 10.200.0.0/16
+  - 100.64.0.0/10
+speedtest_gateway_exempt: []
+
+# The WAN is shared with every estate service: small global caps.
+speedtest_gateway_limits:
+  max_test_duration_ms: 45000
+  max_bytes_down: 4294967296
+  max_bytes_up: 4294967296
+  max_streams: 16
+  max_download_request_bytes: 268435456
+  max_upload_request_bytes: 67108864
+speedtest_gateway_rate:
+  tests_per_hour: 12.0
+  tests_burst: 3.0
+  concurrent_tests_per_ip: 1
+  pings_per_second: 20.0
+  pings_burst: 50.0
+speedtest_gateway_global:
+  max_concurrent_tests: 2
+  daily_egress_bytes: 214748364800   # 200 GiB
+  daily_ingress_bytes: 214748364800
+
+# The unit's budget. Idle RSS is a few MB; the CPU ceiling keeps a running
+# test from starving the other services (Nice + CPUWeight do the rest).
+speedtest_gateway_memory_high: 48M
+speedtest_gateway_memory_max: 96M
+speedtest_gateway_cpu_quota: 200%
+speedtest_gateway_cpu_weight: 50
+speedtest_gateway_tasks_max: 32

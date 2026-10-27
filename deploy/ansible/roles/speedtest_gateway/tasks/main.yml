@@ -1,0 +1,200 @@
+---
+- name: Assert the gateway's architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_architecture == "aarch64"
+    fail_msg: "speedtest_gateway installs the aarch64 build; this host is {{ ansible_architecture }}"
+    quiet: true
+
+- name: Assert the build exists
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.fileglob', speedtest_gateway_binary) | length > 0
+      - lookup('ansible.builtin.fileglob', speedtest_gateway_web ~ 'index.html') | length > 0
+    fail_msg: "Build first: scripts/build-gateway.sh (the static aarch64 server and the web page)."
+    quiet: true
+  delegate_to: localhost
+  become: false
+
+- name: Look up the service uid
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ speedtest_gateway_uid | string }}"
+    fail_key: false
+
+- name: Assert the service uid is free or ours
+  ansible.builtin.assert:
+    that:
+      # A free uid comes back as {"<uid>": null}; a taken one under its user's name.
+      - >-
+        (ansible_facts.getent_passwd | default({})) | dict2items | selectattr('value')
+        | map(attribute='key') | reject('equalto', speedtest_gateway_user) | list | length == 0
+    fail_msg: "uid {{ speedtest_gateway_uid }} belongs to another user"
+    quiet: true
+
+# The WAN address, so the site's own public address counts as on-net.
+- name: Read the WAN address
+  ansible.builtin.shell:
+    cmd: set -o pipefail; ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'
+    executable: /bin/bash
+  register: speedtest_gateway_wan
+  changed_when: false
+
+- name: Keep the WAN address
+  ansible.builtin.set_fact:
+    speedtest_gateway_wan_cidrs: "{{ [speedtest_gateway_wan.stdout ~ '/32'] if speedtest_gateway_wan.stdout | length > 0 else [] }}"
+
+# ── Host ─────────────────────────────────────────────────────────────────────
+
+- name: Create the service group
+  ansible.builtin.group:
+    name: "{{ speedtest_gateway_user }}"
+    gid: "{{ speedtest_gateway_uid }}"
+    system: true
+
+- name: Create the service user
+  ansible.builtin.user:
+    name: "{{ speedtest_gateway_user }}"
+    uid: "{{ speedtest_gateway_uid }}"
+    group: "{{ speedtest_gateway_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ speedtest_gateway_data }}"
+    create_home: false
+
+- name: Create the tree
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ speedtest_gateway_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ speedtest_gateway_root }}", owner: root, mode: "0750" }
+    - { path: "{{ speedtest_gateway_root }}/bin", owner: root, mode: "0750" }
+    - { path: "{{ speedtest_gateway_root }}/web", owner: root, mode: "0750" }
+    - { path: "{{ speedtest_gateway_data }}", owner: "{{ speedtest_gateway_user }}", mode: "0700" }
+
+# ── Install ──────────────────────────────────────────────────────────────────
+
+- name: Install the server
+  ansible.builtin.copy:
+    src: "{{ speedtest_gateway_binary }}"
+    dest: "{{ speedtest_gateway_root }}/bin/entropy-speedtestd"
+    owner: root
+    group: "{{ speedtest_gateway_user }}"
+    mode: "0750"
+  notify: Restart speedtest
+
+# The CLI too, for testing from the gateway itself (root only).
+- name: Install the CLI
+  ansible.builtin.copy:
+    src: "{{ speedtest_gateway_cli }}"
+    dest: "{{ speedtest_gateway_root }}/bin/entropy-speedtest"
+    owner: root
+    group: root
+    mode: "0700"
+  when: lookup('ansible.builtin.fileglob', speedtest_gateway_cli) | length > 0
+
+- name: Install the signed server list
+  ansible.builtin.copy:
+    src: "{{ speedtest_gateway_servers }}"
+    dest: "{{ speedtest_gateway_root }}/servers.json"
+    owner: root
+    group: "{{ speedtest_gateway_user }}"
+    mode: "0640"
+  notify: Restart speedtest
+
+- name: Install the web page
+  ansible.builtin.copy:
+    src: "{{ speedtest_gateway_web }}"
+    dest: "{{ speedtest_gateway_root }}/web/"
+    owner: root
+    group: "{{ speedtest_gateway_user }}"
+    mode: "0640"
+    directory_mode: "0750"
+  # Loaded into memory (and index.html's inline scripts hashed) at start.
+  notify: Restart speedtest
+
+- name: List the installed web files
+  ansible.builtin.find:
+    paths: "{{ speedtest_gateway_root }}/web"
+    recurse: true
+  register: speedtest_gateway_web_installed
+
+- name: Remove files from earlier builds
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ speedtest_gateway_web_installed.files }}"
+  loop_control:
+    label: "{{ item.path | relpath(speedtest_gateway_root ~ '/web') }}"
+  when: >-
+    lookup('ansible.builtin.fileglob', speedtest_gateway_web ~ (item.path | relpath(speedtest_gateway_root ~ '/web')))
+    | length == 0
+  notify: Restart speedtest
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: speedtest.toml.j2
+    dest: "{{ speedtest_gateway_root }}/speedtest.toml"
+    owner: root
+    group: "{{ speedtest_gateway_user }}"
+    mode: "0640"
+  notify: Restart speedtest
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: speedtest.service.j2
+    dest: /etc/systemd/system/speedtest.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart speedtest
+
+- name: Enable and start
+  ansible.builtin.systemd_service:
+    name: speedtest
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for health
+  ansible.builtin.uri:
+    url: "http://{{ speedtest_gateway_bind }}:{{ speedtest_gateway_port }}/healthz"
+  register: speedtest_gateway_health
+  retries: 30
+  delay: 2
+  until: speedtest_gateway_health.status == 200
+
+# ── Route ────────────────────────────────────────────────────────────────────
+#
+# After health, so Traefik never routes to a server that is not up yet. The
+# file provider watches the directory: no Traefik restart.
+- name: Route the public and LAN names
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: "{{ speedtest_gateway_volume }}/traefik/dynamic/speedtest.yml"
+    owner: root
+    group: traefik
+    mode: "0640"
+  register: speedtest_gateway_route
+
+# The template lands through a root-only temporary file in the watched
+# directory; Traefik fails to read that one and then misses the rename. A
+# touch is not enough (measured 2026-10-27: an attribute change is not an
+# event Traefik's watcher acts on), so the file is rewritten in place with
+# the same content, which is a write event.
+- name: Make Traefik reread the routes  # noqa: no-handler (must run before the play's checks, not at its end)
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      f={{ (speedtest_gateway_volume ~ '/traefik/dynamic/speedtest.yml') | quote }}
+      c=$(cat "$f")
+      printf '%s\n' "$c" > "$f"
+  changed_when: true
+  when: speedtest_gateway_route.changed

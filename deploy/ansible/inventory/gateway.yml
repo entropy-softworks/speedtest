@@ -1,0 +1,11 @@
+---
+# Entropy's gateway (us-west-1): the speed test runs on it as a systemd
+# service beside the estate's other services (roles/speedtest_gateway).
+all:
+  children:
+    speedtest_gateway:
+      hosts:
+        router0:
+          ansible_host: 10.200.20.1
+          ansible_user: root
+          ansible_python_interpreter: /usr/bin/python3

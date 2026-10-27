@@ -1,0 +1,13 @@
+---
+# The speed test on the gateway: the static aarch64 server, the web page and
+# the signed server list, a sandboxed systemd unit on loopback, and the
+# Traefik route for its public and LAN names.
+#
+#   scripts/build-gateway.sh
+#   ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/ansible \
+#     ansible-playbook -i deploy/ansible/inventory/gateway.yml deploy/ansible/playbooks/gateway.yml
+- name: Speed test on the gateway
+  hosts: speedtest_gateway
+  gather_facts: true
+  roles:
+    - speedtest_gateway
