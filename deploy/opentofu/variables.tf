@@ -27,3 +27,9 @@ variable "SERVICE_ADDRESS" {
   type        = string
   default     = "10.200.20.2"
 }
+
+variable "state_passphrase" {
+  description = "OpenTofu state-encryption passphrase (Vault tier0 tofu/state-passphrase:production). Never in a file in the repo."
+  type        = string
+  sensitive   = true
+}
