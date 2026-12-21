@@ -1,0 +1,5 @@
+# The estate's cargo registry (GitFoundry `crates`, public read). plinth-web
+# takes keel and launchpad-push-client from it, and cargo resolves a
+# dependency's registry through the config of the repository being built.
+[registries.crates]
+index = "sparse+https://crates.entropysoftworks.com/index/"
