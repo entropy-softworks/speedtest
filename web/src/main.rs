@@ -80,12 +80,20 @@ fn wait(s: u64) -> String {
 fn chip(run: Run) -> (String, StatusTone, bool, String) {
     if let Some(f) = run.fail.get() {
         return match f {
-            Fail::Http { status: 429, detail, retry_after, .. } => {
-                (retry_after.map(|s| format!("Limited · {}", wait(s))).unwrap_or("Limited".into()), StatusTone::Warning, false, detail)
-            }
+            Fail::Http { status: 429, detail, retry_after, .. } => (
+                retry_after.map(|s| format!("Limited · {}", wait(s))).unwrap_or("Limited".into()),
+                StatusTone::Warning,
+                false,
+                detail,
+            ),
             Fail::Http { status: 503, error, detail, retry_after } => {
                 let word = if error == "budget_exhausted" { "Paused" } else { "Busy" };
-                (retry_after.map(|s| format!("{word} · {}", wait(s))).unwrap_or(word.into()), StatusTone::Warning, false, detail)
+                (
+                    retry_after.map(|s| format!("{word} · {}", wait(s))).unwrap_or(word.into()),
+                    StatusTone::Warning,
+                    false,
+                    detail,
+                )
             }
             Fail::Http { detail, .. } => ("Error".into(), StatusTone::Danger, false, detail),
             Fail::Net(d) => ("Offline".into(), StatusTone::Danger, false, d),

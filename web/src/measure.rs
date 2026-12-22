@@ -148,7 +148,14 @@ impl Run {
             leptos::task::spawn_local(async move { load.download_stream(&url).await });
         }
         let out = load.run(self, id, 0.0, None).await?;
-        self.download.set(stats::throughput(&out.samples, window, out.total as u64, streams, out.truncated, MeasurementSource::Client));
+        self.download.set(stats::throughput(
+            &out.samples,
+            window,
+            out.total as u64,
+            streams,
+            out.truncated,
+            MeasurementSource::Client,
+        ));
         self.loaded_down.set(stats::latency(&out.pings));
 
         // Upload (§4.4): the server's samples are the measurement.

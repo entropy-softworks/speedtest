@@ -15,7 +15,11 @@ pub enum Fail {
 
 impl Fail {
     fn js(e: JsValue) -> Self {
-        Fail::Net(e.as_string().or_else(|| js_sys::Error::try_from(e).ok().map(|e| String::from(e.message()))).unwrap_or_else(|| "network error".into()))
+        Fail::Net(
+            e.as_string()
+                .or_else(|| e.dyn_ref::<js_sys::Error>().map(|error| String::from(error.message())))
+                .unwrap_or_else(|| "network error".into()),
+        )
     }
 }
 
@@ -25,13 +29,19 @@ pub fn now() -> f64 {
 
 pub async fn sleep(ms: f64) {
     let p = Promise::new(&mut |res, _| {
-        let _ = web_sys::window().unwrap().set_timeout_with_callback_and_timeout_and_arguments_0(&res, ms.max(0.0) as i32);
+        let _ =
+            web_sys::window().unwrap().set_timeout_with_callback_and_timeout_and_arguments_0(&res, ms.max(0.0) as i32);
     });
     let _ = JsFuture::from(p).await;
 }
 
 /// Send a request; non-2xx comes back as `Fail::Http` with the server's detail.
-pub async fn send(method: &str, url: &str, body: Option<&JsValue>, signal: Option<&AbortSignal>) -> Result<Response, Fail> {
+pub async fn send(
+    method: &str,
+    url: &str,
+    body: Option<&JsValue>,
+    signal: Option<&AbortSignal>,
+) -> Result<Response, Fail> {
     let init = RequestInit::new();
     init.set_method(method);
     init.set_cache(RequestCache::NoStore);
@@ -42,7 +52,8 @@ pub async fn send(method: &str, url: &str, body: Option<&JsValue>, signal: Optio
         init.set_signal(Some(s));
     }
     let w = web_sys::window().ok_or_else(|| Fail::Net("no window".into()))?;
-    let resp: Response = JsFuture::from(w.fetch_with_str_and_init(url, &init)).await.map_err(Fail::js)?.unchecked_into();
+    let resp: Response =
+        JsFuture::from(w.fetch_with_str_and_init(url, &init)).await.map_err(Fail::js)?.unchecked_into();
     if resp.ok() {
         return Ok(resp);
     }
